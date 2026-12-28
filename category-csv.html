@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>手机离线账单分类助手</title>
+  <style>
+    :root {
+      --primary: #2563eb;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #1e293b;
+      --sub: #64748b;
+      --border: #e2e8f0;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+      padding-bottom: 80px;
+    }
+
+    h1 {
+      font-size: 20px;
+      margin-bottom: 12px;
+      text-align: center;
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 12px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+      border: 1px solid var(--border);
+    }
+
+    .btn {
+      display: block;
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: 600;
+      text-align: center;
+      cursor: pointer;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .btn-success {
+      background: #10b981;
+      color: #fff;
+      margin-top: 8px;
+    }
+
+    .btn-outline {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+      margin-top: 8px;
+      font-size: 13px;
+      padding: 10px;
+    }
+
+    .status-box {
+      margin-top: 10px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      background: #f1f5f9;
+      font-size: 12px;
+      color: #334155;
+      word-break: break-all;
+    }
+
+    .item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+      gap: 8px;
+    }
+
+    .item:last-child {
+      border-bottom: none;
+    }
+
+    .item-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .item-title {
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .item-meta {
+      font-size: 12px;
+      color: var(--sub);
+      margin-top: 3px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .item-right {
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    .amount {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .expense {
+      color: #ef4444;
+    }
+
+    .income {
+      color: #10b981;
+    }
+
+    select {
+      padding: 4px 6px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      font-size: 13px;
+      background: #f1f5f9;
+      color: var(--text);
+    }
+
+    .stats {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      color: var(--sub);
+      margin-bottom: 8px;
+    }
+
+    .format-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 8px;
+      font-size: 13px;
+      color: var(--sub);
+    }
+
+    .format-row select {
+      flex: 1;
+      padding: 8px;
+      font-size: 14px;
+      background: #fff;
+    }
+
+    .format-hint {
+      font-size: 12px;
+      color: var(--sub);
+      margin-top: 4px;
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    textarea {
+      width: 100%;
+      height: 90px;
+      margin-top: 8px;
+      padding: 8px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 12px;
+    }
+  </style>
+</head>
+
+<body>
+  <h1>📱 离线账单分类助手</h1>
+
+  <!-- 1. 导入区域 -->
+  <div class="card">
+    <div style="position: relative; overflow: hidden;">
+      <button type="button" class="btn btn-primary">📂 选择微信 / 支付宝 CSV 账单</button>
+      <input type="file" id="fileInput" accept=".csv,text/csv"
+        style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer;" />
+    </div>
+    <div id="statusBox" class="status-box">等待选择文件...</div>
+    <div style="margin-top: 10px; text-align: right;">
+      <button type="button" id="togglePaste"
+        style="font-size: 12px; color: #2563eb; cursor: pointer; border: 0; background: transparent;">无法读取文件？点此直接粘贴文本 ▾</button>
+    </div>
+    <div id="pasteBox" class="hidden">
+      <textarea id="pasteInput" placeholder="在“文件”App里打开CSV -> 全选复制 -> 粘贴到这里..."></textarea>
+      <button type="button" id="parsePastedTextButton" class="btn btn-outline">⚡ 解析粘贴的内容</button>
+    </div>
+  </div>
+
+  <!-- 分类规则配置 -->
+  <div class="card">
+    <form id="categoryRulesForm" aria-labelledby="categoryRulesHeading">
+      <h2 id="categoryRulesHeading" style="font-size: 16px; margin-bottom: 8px;">自定义分类规则</h2>
+      <label for="categoryRulesInput" style="display: block; font-size: 13px; margin-bottom: 4px;">每行一个分类，格式：分类:
+        关键词,关键词</label>
+      <textarea id="categoryRulesInput" name="categoryRules" aria-describedby="categoryRulesHelp" spellcheck="false"
+        style="height: 140px; font-size: 14px;"></textarea>
+      <div id="categoryRulesHelp" style="font-size: 12px; color: var(--sub); margin-top: 4px;">
+        按行顺序优先匹配；关键词用英文逗号分隔，空行会忽略。</div>
+      <button type="submit" id="applyCategoryRulesButton" class="btn btn-outline">应用分类规则</button>
+    </form>
+  </div>
+
+  <!-- 2. 结果与导出 -->
+  <div id="resultSection" class="card hidden">
+    <div class="stats">
+      <span id="summaryCount">共 0 笔</span>
+      <span id="summaryAmount">总支出: ¥0.00</span>
+    </div>
+    <div class="format-row">
+      <label for="exportFormat">导出平台</label>
+      <select id="exportFormat">
+        <option value="generic">通用 CSV</option>
+        <option value="icost">iCost</option>
+        <option value="moneywiz">MoneyWiz</option>
+        <option value="suishouji">随手记（多个 CSV）</option>
+      </select>
+    </div>
+    <div id="formatHint" class="format-hint"></div>
+    <button type="button" id="exportCSVButton" class="btn btn-success">📤 导出 / 存到“文件” (CSV)</button>
+    <button type="button" id="copyCSVButton" class="btn btn-outline">📋 一键复制 CSV 文本（最稳妥）</button>
+    <div id="billList" style="margin-top: 12px;"></div>
+  </div>
+
+  <script>
+    // ==========================================
+    // 👇 默认分类规则同步自 internal/finance/defaults.go（从上到下按优先级匹配）
+    // ==========================================
+    const HARDCODED_RULES = {
+      "餐饮": ["餐饮", "外卖", "美团", "饿了么", "餐厅", "咖啡", "奶茶", "便利店", "食堂"],
+      "住房": ["房租", "物业", "水费", "电费", "燃气", "取暖", "家政", "维修", "房屋维修"],
+      "交通": ["地铁", "公交", "打车", "滴滴", "高铁", "火车", "机票", "加油", "停车", "车辆维修", "汽车维修", "修车"],
+      "购物": ["淘宝", "天猫", "京东", "拼多多", "超市", "商场", "日用品"],
+      "娱乐": ["电影", "游戏", "演出", "会员", "订阅", "KTV"],
+      "医疗健康": ["医院", "药店", "挂号", "体检", "医保", "牙科", "诊所"],
+      "保险保障": ["保险", "商业保险", "蚂蚁保", "车险", "重疾", "医疗险", "意外险", "寿险", "保费"],
+      "教育成长": ["课程", "培训", "书籍", "学费", "考试", "学习"],
+      "人情往来": ["红包", "礼金", "礼物", "请客", "份子钱"],
+      "通讯网络": ["话费", "流量", "宽带", "网费"],
+      "服饰美容": ["服装", "鞋", "包", "化妆", "护肤", "理发"],
+      "旅行": ["旅行", "酒店", "民宿", "景点", "签证"],
+      "手续费": ["手续费", "服务费", "工本费"],
+      "坏账损失": ["坏账", "核销"],
+      "工资收入": ["工资", "薪水", "奖金", "绩效", "报销"],
+      "投资收益": ["利息", "分红", "基金", "股票", "理财"],
+      "兼职收入": ["兼职", "稿费", "外包", "副业"],
+      "其他收入": ["退款", "红包", "礼金", "中奖"]
+    };
+
+    const EXPORT_FORMATS = {
+      generic: { label: "通用 CSV", hint: "交易时间、收/支、分类、交易对方、商品说明、金额" },
+      icost: { label: "iCost", hint: "8 列固定格式，可直接导入 iCost" },
+      moneywiz: { label: "MoneyWiz", hint: "Account,Transfers,Description,Category,Date,Amount,Check #,Memo,Tags（DD/MM/YYYY）" },
+      suishouji: { label: "随手记", hint: "导出 支出 / 收入 两个 CSV 文件，可直接导入随手记" }
+    };
+
+    let bills = [];
+    let categories = [...Object.keys(HARDCODED_RULES), "其他"];
+    let compiledRules = compileCategoryRules(
+      Object.entries(HARDCODED_RULES).map(([cat, keywords]) => ({ cat, keywords }))
+    );
+
+    const statusBox = document.getElementById('statusBox');
+    function setStatus(msg, isError) {
+      statusBox.innerText = msg;
+      statusBox.style.color = isError ? '#dc2626' : '#0f172a';
+      statusBox.style.background = isError ? '#fee2e2' : '#f1f5f9';
+    }
+
+    function parseCategoryRules(text) {
+      const rules = [];
+      const categoriesSeen = new Set();
+      text.split(/\r?\n/).forEach((line, index) => {
+        const trimmedLine = line.trim();
+        if (!trimmedLine) return;
+        const separatorIndex = trimmedLine.indexOf(':');
+        if (separatorIndex <= 0) {
+          throw new Error(`第 ${index + 1} 行格式错误，请使用“分类: 关键词,关键词”。`);
+        }
+        const cat = trimmedLine.slice(0, separatorIndex).trim();
+        const keywords = trimmedLine.slice(separatorIndex + 1).split(',').map(keyword => keyword.trim());
+        if (!cat) throw new Error(`第 ${index + 1} 行缺少分类名称。`);
+        if (cat === '其他') throw new Error('“其他”是默认分类，请使用其他分类名称。');
+        if (categoriesSeen.has(cat)) throw new Error(`分类“${cat}”重复，请确保分类名称唯一。`);
+        if (keywords.some(keyword => !keyword)) throw new Error(`第 ${index + 1} 行包含空关键词，请检查逗号分隔。`);
+        categoriesSeen.add(cat);
+        rules.push({ cat, keywords });
+      });
+      if (rules.length === 0) throw new Error('请至少配置一条分类规则。');
+      return rules;
+    }
+
+    function classifyBill(bill, rules) {
+      const textToMatch = `${bill.target} ${bill.item}`;
+      const matched = rules.find(rule => rule.regex.test(textToMatch));
+      return matched ? matched.cat : '其他';
+    }
+
+    function applyCategoryRules() {
+      try {
+        const rules = parseCategoryRules(categoryRulesInput.value);
+        compiledRules = compileCategoryRules(rules);
+        categories = [...rules.map(rule => rule.cat), '其他'];
+        bills = bills.map(bill => ({ ...bill, category: classifyBill(bill, compiledRules) }));
+        categoryRulesInput.removeAttribute('aria-invalid');
+        setStatus('✅ 分类规则已应用，共 ' + rules.length + ' 个分类。');
+        renderBills();
+      } catch (error) {
+        categoryRulesInput.setAttribute('aria-invalid', 'true');
+        setStatus(error.message, true);
+      }
+    }
+
+    // 捕获任何未预料的 JS 报错并直接显示在屏幕上
+    window.onerror = function (msg, url, line) {
+      setStatus('脚本运行出错 (第' + line + '行): ' + msg, true);
+    };
+
+    function escapeRegExp(value) {
+      return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+
+    function compileCategoryRules(rules) {
+      return rules.map(({ cat, keywords }) => ({
+        cat,
+        regex: new RegExp(keywords.map(escapeRegExp).join('|'), 'i')
+      }));
+    }
+
+    const categoryRulesInput = document.getElementById('categoryRulesInput');
+    categoryRulesInput.value = Object.entries(HARDCODED_RULES)
+      .map(([cat, keywords]) => `${cat}: ${keywords.join(',')}`)
+      .join('\n');
+
+    document.getElementById('categoryRulesForm').addEventListener('submit', event => {
+      event.preventDefault();
+      applyCategoryRules();
+    });
+    categoryRulesInput.addEventListener('input', () => categoryRulesInput.removeAttribute('aria-invalid'));
+
+    // 监听文件选择（兼容多种触发方式）
+    const fileInput = document.getElementById('fileInput');
+    fileInput.addEventListener('change', handleFileSelect);
+    document.getElementById('togglePaste').addEventListener('click', () => document.getElementById('pasteBox').classList.toggle('hidden'));
+    document.getElementById('parsePastedTextButton').addEventListener('click', parsePastedText);
+    document.getElementById('exportCSVButton').addEventListener('click', exportCSV);
+    document.getElementById('copyCSVButton').addEventListener('click', copyCSV);
+    document.getElementById('exportFormat').addEventListener('change', updateFormatHint);
+
+    function updateFormatHint() {
+      const format = document.getElementById('exportFormat').value;
+      document.getElementById('formatHint').innerText = (EXPORT_FORMATS[format] || EXPORT_FORMATS.generic).hint;
+    }
+    updateFormatHint();
+
+    function handleFileSelect(e) {
+      try {
+        const files = e.target.files;
+        if (!files || files.length === 0) {
+          setStatus('未获取到文件，请重试或使用下方粘贴功能。', true);
+          return;
+        }
+        const file = files[0];
+        setStatus('正在读取文件: ' + file.name + ' (' + Math.round(file.size / 1024) + ' KB)...');
+        // 优先用 UTF-8 读取（微信默认）
+        const reader = new FileReader();
+        reader.onload = function (evt) {
+          const text = evt.target.result || '';
+          // 如果包含乱码替换符或找不到常见中文字，自动改用 GBK 重新读取（支付宝默认）
+          if (text.includes('\uFFFD') || (!text.includes('交易') && !text.includes('账单'))) {
+            setStatus('检测到非 UTF-8 编码，正在切换 GBK (支付宝编码) 重新读取...');
+            const gbkReader = new FileReader();
+            gbkReader.onload = function (gbkEvt) {
+              parseCSVText(gbkEvt.target.result || '');
+            };
+            gbkReader.onerror = function () {
+              setStatus('GBK 读取失败，请尝试复制文件内容后粘贴解析。', true);
+            };
+            gbkReader.readAsText(file, 'GBK');
+          } else {
+            parseCSVText(text);
+          }
+        };
+        reader.onerror = function () {
+          setStatus('浏览器拒绝读取本地文件（iOS 沙盒限制），请点击下方“直接粘贴文本”。', true);
+        };
+        reader.readAsText(file, 'UTF-8');
+      } catch (err) {
+        setStatus('读取异常: ' + err.message, true);
+      }
+    }
+
+    function parsePastedText() {
+      const text = document.getElementById('pasteInput').value;
+      if (!text.trim()) {
+        setStatus('请先粘贴 CSV 内容！', true);
+        return;
+      }
+      parseCSVText(text);
+    }
+
+    function splitCSVLine(line) {
+      const res = [];
+      let cur = '', inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQuotes && line[i + 1] === '"') {
+            cur += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (ch === ',' && !inQuotes) {
+          res.push(cur.trim());
+          cur = '';
+        } else {
+          cur += ch;
+        }
+      }
+      res.push(cur.trim());
+      return res;
+    }
+
+    function normalizeHeader(value) {
+      return value.replace(/^\uFEFF/, '').replace(/[\s\u3000]/g, '').toLowerCase();
+    }
+
+    function findHeaderIndex(headers, aliases) {
+      const normalizedAliases = aliases.map(alias => normalizeHeader(alias));
+      return headers.findIndex(header => normalizedAliases.includes(normalizeHeader(header)));
+    }
+
+    function parseAmount(value) {
+      const normalized = value.replace(/[¥￥,，\s]/g, '');
+      if (!/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(normalized)) return null;
+      const amount = Number(normalized);
+      return Number.isFinite(amount) ? Math.abs(amount) : null;
+    }
+
+    function normalizeDirection(value) {
+      const direction = value.trim();
+      if (/^(收入|入账|收款|退款)$/.test(direction) || /^(退款|收入)/.test(direction)) return '收入';
+      if (/^(支出|消费|付款|转出)$/.test(direction) || /^(商户消费|消费|支出)/.test(direction)) return '支出';
+      return '';
+    }
+
+    function parseCSVText(text) {
+      const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter(line => line.trim());
+      const headersAlias = {
+        time: ['交易时间'],
+        target: ['交易对方'],
+        item: ['商品说明', '商品', '描述'],
+        type: ['收/支', '收支', '收入/支出', '交易类型'],
+        amount: ['金额', '金额(元)', '金额（元）']
+      };
+      const headerIdx = lines.findIndex(line => {
+        const fields = splitCSVLine(line);
+        return findHeaderIndex(fields, headersAlias.time) !== -1 &&
+          findHeaderIndex(fields, headersAlias.target) !== -1 &&
+          findHeaderIndex(fields, headersAlias.amount) !== -1;
+      });
+      if (headerIdx === -1) {
+        setStatus('未能识别账单表头。请确认 CSV 包含“交易时间”、“交易对方”和“金额”列。', true);
+        return;
+      }
+      const headers = splitCSVLine(lines[headerIdx]);
+      const idxTime = findHeaderIndex(headers, headersAlias.time);
+      const idxTarget = findHeaderIndex(headers, headersAlias.target);
+      const idxItem = findHeaderIndex(headers, headersAlias.item);
+      const idxType = findHeaderIndex(headers, headersAlias.type);
+      const idxAmount = findHeaderIndex(headers, headersAlias.amount);
+      if ([idxTime, idxTarget, idxType, idxAmount].some(index => index === -1)) {
+        setStatus('账单表头缺少必要列：交易时间、交易对方、收/支（或交易类型）和金额。', true);
+        return;
+      }
+      const parsedBills = [];
+      for (let i = headerIdx + 1; i < lines.length; i++) {
+        const cols = splitCSVLine(lines[i]);
+        let shiftAfterTime = 0;
+        let type = normalizeDirection(cols[idxType] || '');
+        let amount = parseAmount(cols[idxAmount] || '');
+        if (!type && amount === null && normalizeDirection(cols[idxAmount] || '') && parseAmount(cols[idxAmount + 1] || '') !== null) {
+          shiftAfterTime = 1;
+          type = normalizeDirection(cols[idxType + 1] || cols[idxAmount] || '');
+          amount = parseAmount(cols[idxAmount + 1] || '');
+        }
+        if (!type && idxType !== -1) type = normalizeDirection(cols[idxType] || '');
+        if (!type && headers[idxType] && normalizeHeader(headers[idxType]) === normalizeHeader('交易类型')) {
+          type = normalizeDirection(cols[idxType] || '');
+        }
+        if (!type || amount === null || !cols[idxTime]) continue;
+        const mapIndex = index => index === -1 ? -1 : index + (index > idxTime ? shiftAfterTime : 0);
+        const time = cols[idxTime] || '';
+        const target = cols[mapIndex(idxTarget)] || '';
+        const itemIndex = mapIndex(idxItem);
+        const item = itemIndex === -1 ? '' : cols[itemIndex] || '';
+        const textToMatch = `${target} ${item}`;
+        const matched = compiledRules.find(rule => rule.regex.test(textToMatch));
+        parsedBills.push({ time, target, item, type, amount, category: matched ? matched.cat : '其他' });
+      }
+      if (parsedBills.length === 0) {
+        setStatus('找到了账单表头，但没有解析到有效交易。请检查收/支和金额列内容。', true);
+        return;
+      }
+      bills = parsedBills;
+      setStatus('✅ 成功解析 ' + bills.length + ' 笔账单！');
+      renderBills();
+      document.getElementById('resultSection').classList.remove('hidden');
+    }
+
+    function renderBills() {
+      const listEl = document.getElementById('billList');
+      let totalExpense = 0;
+      listEl.innerHTML = '';
+      bills.forEach((b, index) => {
+        if (b.type.includes('支出')) totalExpense += b.amount;
+        const isExpense = b.type.includes('支出');
+        const div = document.createElement('div');
+        div.className = 'item';
+        const info = document.createElement('div');
+        info.className = 'item-info';
+        const title = document.createElement('div');
+        title.className = 'item-title';
+        title.textContent = b.target || b.item || '未知商户';
+        const meta = document.createElement('div');
+        meta.className = 'item-meta';
+        meta.textContent = `${b.time.slice(0, 16)} · ${b.item}`;
+        info.append(title, meta);
+        const right = document.createElement('div');
+        right.className = 'item-right';
+        const amount = document.createElement('div');
+        amount.className = `amount ${isExpense ? 'expense' : 'income'}`;
+        amount.textContent = `${isExpense ? '-' : '+'}¥${b.amount.toFixed(2)}`;
+        const select = document.createElement('select');
+        categories.forEach(category => {
+          const option = document.createElement('option');
+          option.value = category;
+          option.textContent = category;
+          option.selected = category === b.category;
+          select.appendChild(option);
+        });
+        select.value = b.category;
+        select.addEventListener('change', event => updateCategory(index, event.target.value));
+        right.append(amount, select);
+        div.append(info, right);
+        listEl.appendChild(div);
+      });
+      document.getElementById('summaryCount').innerText = `共 ${bills.length} 笔`;
+      document.getElementById('summaryAmount').innerText = `总支出: ¥${totalExpense.toFixed(2)}`;
+    }
+
+    function updateCategory(index, newCat) {
+      bills[index].category = newCat;
+    }
+
+    // ==========================================
+    // 导出格式（与 internal/finance/export.go 对齐）
+    // ==========================================
+    function csvField(value) {
+      const text = value === undefined || value === null ? '' : String(value);
+      if (/[",\r\n]/.test(text)) {
+        return '"' + text.replace(/"/g, '""') + '"';
+      }
+      return text;
+    }
+
+    function toCSV(rows) {
+      return '\uFEFF' + rows.map(row => row.map(csvField).join(',')).join('\n');
+    }
+
+    function absAmount(b) {
+      return Math.abs(Number(b.amount) || 0).toFixed(2);
+    }
+
+    function signedAmount(b) {
+      const value = Math.abs(Number(b.amount) || 0);
+      return (b.type.includes('支出') ? '-' : '') + value.toFixed(2);
+    }
+
+    function parseBillTime(time) {
+      const match = String(time || '').trim().match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+      if (!match) return null;
+      return {
+        year: Number(match[1]),
+        month: Number(match[2]),
+        day: Number(match[3]),
+        hour: Number(match[4] || 0),
+        minute: Number(match[5] || 0),
+        second: Number(match[6] || 0)
+      };
+    }
+
+    function pad2(n) {
+      return String(n).padStart(2, '0');
+    }
+
+    function formatDateISO(parts) {
+      return `${parts.year}-${pad2(parts.month)}-${pad2(parts.day)}`;
+    }
+
+    function formatTimeHMS(parts) {
+      return `${pad2(parts.hour)}:${pad2(parts.minute)}:${pad2(parts.second)}`;
+    }
+
+    function icostDateTime(time) {
+      const p = parseBillTime(time);
+      if (!p) return String(time || '');
+      return `${p.year}年${p.month}月${p.day}日 ${p.hour}:${pad2(p.minute)}:${pad2(p.second)}`;
+    }
+
+    function moneyWizDate(time) {
+      const p = parseBillTime(time);
+      if (!p) return String(time || '');
+      return `${pad2(p.day)}/${pad2(p.month)}/${p.year}`;
+    }
+
+    function suishoujiDateTime(time) {
+      const p = parseBillTime(time);
+      if (!p) return String(time || '');
+      return `${formatDateISO(p)} ${formatTimeHMS(p)}`;
+    }
+
+    const MONEYWIZ_CATEGORY_ALIASES = {
+      "餐饮": "餐饮",
+      "住房": "住房",
+      "居家": "住房",
+      "交通": "交通",
+      "购物": "百货",
+      "娱乐": "百货",
+      "医疗": "医疗",
+      "医疗健康": "医疗",
+      "教育": "教育",
+      "教育成长": "教育",
+      "人情往来": "礼物",
+      "通讯网络": "通讯网络",
+      "服饰美容": "百货",
+      "旅行": "旅游",
+      "坏账损失": "手续费",
+      "手续费": "手续费",
+      "工资收入": "工资",
+      "工资": "工资",
+      "投资收益": "投资",
+      "兼职收入": "副业",
+      "其他收入": "其他",
+      "其他": "其他"
+    };
+
+    function moneyWizCategory(category) {
+      if (Object.prototype.hasOwnProperty.call(MONEYWIZ_CATEGORY_ALIASES, category)) {
+        return MONEYWIZ_CATEGORY_ALIASES[category];
+      }
+      return category || '';
+    }
+
+    function suishoujiSubcategory(primary) {
+      const name = String(primary || '').trim();
+      if (!name) return '其他';
+      return name + '其他';
+    }
+
+    function todayLabel() {
+      const now = new Date();
+      return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+    }
+
+    function buildExport(format, list) {
+      if (format === 'icost') {
+        const rows = [['日期', '类型', '金额', '一级分类', '二级分类', '账户1', '账户2', '备注']];
+        list.forEach(b => {
+          rows.push([
+            icostDateTime(b.time),
+            b.type.includes('收入') ? '收入' : '支出',
+            absAmount(b),
+            b.category || '',
+            '',
+            '',
+            '',
+            b.item || ''
+          ]);
+        });
+        return [{ name: `iCost_${todayLabel()}.csv`, content: toCSV(rows) }];
+      }
+
+      if (format === 'moneywiz') {
+        const rows = [['Account', 'Transfers', 'Description', 'Category', 'Date', 'Amount', 'Check #', 'Memo', 'Tags']];
+        list.forEach(b => {
+          rows.push([
+            '',
+            '',
+            b.target || '',
+            moneyWizCategory(b.category),
+            moneyWizDate(b.time),
+            signedAmount(b),
+            '',
+            b.item || '',
+            ''
+          ]);
+        });
+        return [{ name: `MoneyWiz_${todayLabel()}.csv`, content: toCSV(rows) }];
+      }
+
+      if (format === 'suishouji') {
+        const expenseHeader = ['交易类型', '日期', '一级分类', '二级分类', '支出账户', '金额', '成员', '商家', '项目', '备注'];
+        const incomeHeader = ['交易类型', '日期', '一级分类', '二级分类', '收入账户', '金额', '成员', '商家', '项目', '备注'];
+        const expenseRows = [expenseHeader];
+        const incomeRows = [incomeHeader];
+        list.forEach(b => {
+          const isIncome = b.type.includes('收入');
+          const row = [
+            isIncome ? '收入' : '支出',
+            suishoujiDateTime(b.time),
+            b.category || '',
+            suishoujiSubcategory(b.category),
+            '',
+            absAmount(b),
+            '',
+            b.target || '',
+            '',
+            b.item || ''
+          ];
+          (isIncome ? incomeRows : expenseRows).push(row);
+        });
+        return [
+          { name: '随手记-支出.csv', content: toCSV(expenseRows) },
+          { name: '随手记-收入.csv', content: toCSV(incomeRows) }
+        ];
+      }
+
+      // 通用 CSV（保持原有 6 列）
+      const rows = [['交易时间', '收/支', '分类', '交易对方', '商品说明', '金额']];
+      list.forEach(b => {
+        rows.push([
+          b.time,
+          b.type,
+          b.category,
+          b.target || '',
+          b.item || '',
+          Number(b.amount).toFixed(2)
+        ]);
+      });
+      return [{ name: `已分类账单_${todayLabel()}.csv`, content: toCSV(rows) }];
+    }
+
+    function selectedFormat() {
+      return document.getElementById('exportFormat').value || 'generic';
+    }
+
+    function downloadContent(file) {
+      const blob = new Blob([file.content], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = file.name;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    async function exportCSV() {
+      const format = selectedFormat();
+      const files = buildExport(format, bills);
+      const shareFiles = files.map(f => new File([f.content], f.name, { type: 'text/csv;charset=utf-8;' }));
+
+      if (navigator.canShare && navigator.canShare({ files: shareFiles })) {
+        try {
+          await navigator.share({ files: shareFiles, title: `导出已分类账单（${(EXPORT_FORMATS[format] || EXPORT_FORMATS.generic).label}）` });
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+
+      if (files.length === 1) {
+        downloadContent(files[0]);
+        setStatus(`✅ 已开始下载 ${files[0].name}`);
+        return;
+      }
+
+      // 部分浏览器不支持多文件分享/连续下载，逐个触发并尽量错开
+      files.forEach((file, index) => {
+        setTimeout(() => downloadContent(file), index * 200);
+      });
+      setStatus(`✅ 已开始下载 ${files.length} 个 CSV：${files.map(f => f.name).join('、')}`);
+    }
+
+    function copyCSV() {
+      const format = selectedFormat();
+      const files = buildExport(format, bills);
+      let csvContent;
+      if (files.length === 1) {
+        csvContent = files[0].content.replace('\uFEFF', '');
+      } else {
+        csvContent = files
+          .map(f => `=== ${f.name} ===\n${f.content.replace('\uFEFF', '')}`)
+          .join('\n\n');
+      }
+      const okMsg = files.length === 1
+        ? `✅ 已复制 ${files[0].name} 的全部内容！`
+        : `✅ 已复制 ${files.length} 个 CSV 的内容（按文件名分段）！`;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(csvContent)
+          .then(() => setStatus(okMsg))
+          .catch(() => fallbackCopy(csvContent, okMsg));
+      } else {
+        fallbackCopy(csvContent, okMsg);
+      }
+    }
+
+    function fallbackCopy(text, okMsg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      setStatus(okMsg || '✅ 已复制全部 CSV 内容！可直接粘贴到备忘录或表格 App 中。');
+    }
+  </script>
+</body>
+
+</html>
